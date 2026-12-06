@@ -1,0 +1,63 @@
+{
+  "name": "@cocreate/fetch",
+  "version": "1.0.0",
+  "description": "Environment-aware resource fetching for CoCreate: a native Fetch-based Node.js helper and declarative browser source handler with configurable request options.",
+  "keywords": [
+    "javascript",
+    "nodejs",
+    "fetch",
+    "http",
+    "requests",
+    "browser",
+    "declarative",
+    "networking",
+    "cocreatejs"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "src/server.js",
+  "browser": "src/client.js",
+  "exports": {
+    ".": {
+      "browser": "./src/client.js",
+      "node": "./src/server.js",
+      "default": "./src/client.js"
+    },
+    "./client": "./src/client.js",
+    "./server": "./src/server.js"
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node --check src/server.js && node --check src/client.js",
+    "test": "node --test"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CoCreateJS/fetch.git"
+  },
+  "author": "CoCreate LLC",
+  "license": "AGPL-3.0",
+  "bugs": {
+    "url": "https://github.com/CoCreateJS/fetch/issues"
+  },
+  "homepage": "https://CoCreateJS.com/docs/fetch",
+  "funding": {
+    "type": "GitHub Sponsors ❤",
+    "url": "https://github.com/sponsors/CoCreateJS"
+  },
+  "dependencies": {
+    "@cocreate/element-prototype": "^2.0.2",
+    "@cocreate/observer": "^2.0.2",
+    "@cocreate/utils": "^2.0.3"
+  }
+}
