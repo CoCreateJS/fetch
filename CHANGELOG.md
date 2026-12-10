@@ -1,3 +1,17 @@
+# 1.0.0 (2026-12-10)
+
+
+### Bug Fixes
+
+* **dependencies:** update CoCreate packages to version 3.0.0 ([c220f64](https://github.com/CoCreateJS/fetch/commit/c220f64725a18b1adeaf85c93fff60544256d418))
+* **release:** change module.exports to ES6 export syntax ([49b2a1d](https://github.com/CoCreateJS/fetch/commit/49b2a1d4d88ad2ac59cb4efe3e5ed72ad8e86679))
+* **workflow:** remove unused registry-url and build step from automated.yml ([30d5755](https://github.com/CoCreateJS/fetch/commit/30d575587b8c4fa97116ebb32b945406192c288c))
+
+
+### Features
+
+* **fetch:** create independent Fetch module ([3776ab7](https://github.com/CoCreateJS/fetch/commit/3776ab7b7d6c2d38330dec54b615f99c80632f32))
+
 # Changelog
 
 ## 1.0.0
