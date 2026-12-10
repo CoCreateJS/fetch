@@ -1,3 +1,10 @@
+## [1.0.1](https://github.com/CoCreateJS/fetch/compare/v1.0.0...v1.0.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* bump package version to 1.0.1 ([6d3fff8](https://github.com/CoCreateJS/fetch/commit/6d3fff814aec4d4b7ad7fa1bc9cf8d3dfbc825ec))
+
 # 1.0.0 (2026-12-10)
 
 
