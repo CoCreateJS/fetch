@@ -1,3 +1,11 @@
+## [1.0.3](https://github.com/CoCreateJS/fetch/compare/v1.0.2...v1.0.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* update dependencies and release automation ([6d93a34](https://github.com/CoCreateJS/fetch/commit/6d93a347ae2d202179d237a99d4e04cf9b68c417))
+* **workflow:** add newline at end of automated.yml for consistency ([e9763e4](https://github.com/CoCreateJS/fetch/commit/e9763e4e0a716734fb7c06948836d9ad8f00f747))
+
 ## [1.0.2](https://github.com/CoCreateJS/fetch/compare/v1.0.1...v1.0.2) (2026-12-10)
 
 
