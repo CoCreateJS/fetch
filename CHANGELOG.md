@@ -1,3 +1,10 @@
+## [1.0.2](https://github.com/CoCreateJS/fetch/compare/v1.0.1...v1.0.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **workflow:** add newline at end of automated.yml for consistency ([da59784](https://github.com/CoCreateJS/fetch/commit/da59784dfc27d4db3b3a63058d7c38d111917164))
+
 ## [1.0.1](https://github.com/CoCreateJS/fetch/compare/v1.0.0...v1.0.1) (2026-12-10)
 
 

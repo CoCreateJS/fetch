@@ -1,6 +1,6 @@
 {
   "name": "@cocreate/fetch",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Environment-aware resource fetching for CoCreate: a native Fetch-based Node.js helper and declarative browser source handler with configurable request options.",
   "keywords": [
     "javascript",
