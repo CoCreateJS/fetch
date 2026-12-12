@@ -56,8 +56,8 @@
     "url": "https://github.com/sponsors/CoCreateJS"
   },
   "dependencies": {
-    "@cocreate/element-prototype": "^3.0.1",
-    "@cocreate/observer": "^3.0.1",
-    "@cocreate/utils": "^3.1.0"
+    "@cocreate/element-prototype": "^3.0.2",
+    "@cocreate/observer": "^3.0.2",
+    "@cocreate/utils": "^3.1.1"
   }
 }
