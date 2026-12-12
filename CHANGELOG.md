@@ -1,4 +1,4 @@
-# [1.0.8](https://github.com/CoCreateJS/fetch/compare/v1.0.5...v1.0.8) (2026-12-12)
+# [1.0.9](https://github.com/CoCreateJS/fetch/compare/v1.0.5...v1.0.9) (2026-12-12)
 
 ### Bug Fixes
 
