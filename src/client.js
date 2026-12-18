@@ -1,4 +1,4 @@
-import "@cocreate/element-prototype";
+import "@cocreate/elements";
 import observer from "@cocreate/observer";
 import { ObjectId } from "@cocreate/utils";
 
