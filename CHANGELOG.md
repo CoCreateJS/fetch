@@ -1,3 +1,16 @@
+# [1.1.0](https://github.com/CoCreateJS/fetch/compare/v1.0.5...v1.1.0) (2026-12-19)
+
+
+### Bug Fixes
+
+* update [@cocreate](https://github.com/cocreate) dependencies ([6c0b796](https://github.com/CoCreateJS/fetch/commit/6c0b7966a40b2361d0b53234fdd699e42b9ec6bd))
+
+
+### Features
+
+* bump version to 2.0.0 ([98ca8b9](https://github.com/CoCreateJS/fetch/commit/98ca8b91c356bc83756006f15eee4492f1e3e04e))
+* use Elements Prototype implementation ([e477a02](https://github.com/CoCreateJS/fetch/commit/e477a029a028373d02a15bb8562089057425d4de))
+
 ## [1.0.5](https://github.com/CoCreateJS/fetch/compare/v1.0.4...v1.0.5) (2026-12-12)
 
 
