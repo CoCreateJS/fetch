@@ -1,3 +1,13 @@
+# [2.0.0](https://github.com/CoCreateJS/fetch/compare/v1.1.1...v2.0.0) (2026-12-19)
+
+
+* feat!: release redesigned fetch package ([75fa6c1](https://github.com/CoCreateJS/fetch/commit/75fa6c1faa61d99f2bdb2b9ce672127716185bc9))
+
+
+### BREAKING CHANGES
+
+* this revives the unpublished package name for the standalone CoCreate Fetch module, with a new API and package purpose.
+
 ## [1.1.1](https://github.com/CoCreateJS/fetch/compare/v1.1.0...v1.1.1) (2026-12-19)
 
 
