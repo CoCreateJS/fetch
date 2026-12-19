@@ -1,3 +1,10 @@
+## [2.0.1](https://github.com/CoCreateJS/fetch/compare/v2.0.0...v2.0.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* publish fetch as available npm version ([8b3690a](https://github.com/CoCreateJS/fetch/commit/8b3690a0e49e2f097252f3d1a266afb7b6cde4d6))
+
 # [2.0.0](https://github.com/CoCreateJS/fetch/compare/v1.1.1...v2.0.0) (2026-12-19)
 
 
