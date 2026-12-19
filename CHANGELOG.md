@@ -1,3 +1,10 @@
+## [1.1.1](https://github.com/CoCreateJS/fetch/compare/v1.1.0...v1.1.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* release fetch as 1.1.1 ([ea3c009](https://github.com/CoCreateJS/fetch/commit/ea3c009b8e2a09d4d8033b7dafdf8d83a161bae5))
+
 # [1.1.0](https://github.com/CoCreateJS/fetch/compare/v1.0.5...v1.1.0) (2026-12-19)
 
 
