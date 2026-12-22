@@ -124,7 +124,7 @@ async function initElements(elements) {
                     text = text.replaceAll("ObjectId()", () => {
                         return ObjectId().toString();
                     });
-                    element.setValue(text);
+                    await element.setValue(text);
                 }
             }
         } catch (err) {
