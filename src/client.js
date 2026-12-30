@@ -129,7 +129,7 @@ async function initElements(elements) {
 observer.init({
     name: "CoCreateSrc",
     types: ["addedNodes"],
-    selector: "[src], [source]",
+    selector,
     callback: function (mutation) {
         if (mutation.move) return;
         init(mutation.target);
@@ -151,8 +151,8 @@ observer.init({
 observer.init({
     name: "CoCreateSrcAttributes",
     types: ["attributes"],
-    attributeFilter: ["src"],
-    selector: "[src], [source]",
+    attributeFilter: ["src", "source"],
+    selector,
     callback: function (mutation) {
         init(mutation.target);
     }
