@@ -105,202 +105,27 @@ async function initElements(elements) {
                 element.removeAttribute("error");
             }
 
-            if (element.tagName === "AUDIO" || element.tagName === "VIDEO") {
-                // Media streams can safely load cross-origin without risk of DOM-based XSS
-                initMediaSource(element, src);
-            } else {
-                // --- SECURITY FIX: Cross-Origin HTML Injection Prevention ---
-                // Only allow rendering the fetched response directly into the HTML tree if same-origin.
-                if (!isSameOrigin(src)) {
-                    console.warn(`[CoCreateSrc] Blocked inserting fetched text into HTML from cross-origin: ${src}`);
-                    element.setAttribute("error", "403-forbidden-cross-origin-html");
-                    continue;
-                }
+            // --- SECURITY FIX: Cross-Origin HTML Injection Prevention ---
+            // Only allow rendering the fetched response directly into the HTML tree if same-origin.
+            if (!isSameOrigin(src)) {
+                console.warn(`[CoCreateSrc] Blocked inserting fetched text into HTML from cross-origin: ${src}`);
+                element.setAttribute("error", "403-forbidden-cross-origin-html");
+                continue;
+            }
 
-                let text = await response.text();
-                if (!isCurrentRequest()) continue;
-                if (text) {
-                    // Replace ObjectId() with a new ObjectId
-                    text = text.replaceAll("ObjectId()", () => {
-                        return ObjectId().toString();
-                    });
-                    await element.setValue(text);
-                }
+            let text = await response.text();
+            if (!isCurrentRequest()) continue;
+            if (text) {
+                // Replace ObjectId() with a new ObjectId
+                text = text.replaceAll("ObjectId()", () => {
+                    return ObjectId().toString();
+                });
+                await element.setValue(text);
             }
         } catch (err) {
             console.log("FetchSrc error:" + err);
         }
     }
-}
-
-async function initMediaSource(element, src) {
-    try {
-        let response = await fetch(src);
-        let mediaConfig = await response.json();
-        let sourceBuffer;
-
-        const mediaSource = new MediaSource();
-        element.src = URL.createObjectURL(mediaSource);
-        mediaSource.addEventListener("sourceopen", async () => {
-            sourceBuffer = mediaSource.addSourceBuffer(
-                `${mediaConfig["content-type"]}; codecs="${mediaConfig.codecs}"`
-            );
-
-            sourceBuffer.addEventListener("updateend", () => {
-                console.log(
-                    "Update ended, buffered ranges:",
-                    sourceBuffer.buffered
-                );
-                if (
-                    !sourceBuffer.updating &&
-                    mediaSource.readyState === "open"
-                ) {
-                    mediaSource.endOfStream();
-
-                    element.addEventListener("ended", () => {
-                        URL.revokeObjectURL(element.src);
-                    });
-                }
-            });
-
-            sourceBuffer.addEventListener("error", (e) => {
-                console.error("SourceBuffer error event:", e);
-                console.log("MediaSource readyState:", mediaSource.readyState);
-                console.log("SourceBuffer updating:", sourceBuffer.updating);
-                console.log(
-                    "SourceBuffer buffered ranges:",
-                    sourceBuffer.buffered
-                );
-            });
-
-            getSegment(sourceBuffer, mediaConfig.segments[0]);
-        });
-
-        mediaSource.addEventListener("sourceended", () => {
-            console.log("MediaSource ended event fired");
-        });
-
-        mediaSource.addEventListener("sourceclose", () => {
-            console.log("MediaSource close event fired");
-        });
-
-        // Event listener for seeking
-        element.addEventListener("seeking", () => {
-            let currentTime = element.currentTime;
-            let chunkIndex = Math.floor(currentTime / chunkDuration);
-        });
-
-        // Event listener for seeked
-        element.addEventListener("seeked", () => {
-            let currentTime = element.currentTime;
-            if (isBuffered(element, currentTime)) return;
-
-            let query = {
-                start: { $lte: currentTime },
-                end: { $gte: currentTime }
-            };
-
-            let segments = queryData(mediaConfig.segments, query);
-            for (let segment of segments) {
-                getSegment(sourceBuffer, segment);
-            }
-        });
-
-        element.addEventListener("timeupdate", function () {
-            const bufferEnd = element.buffered.end(0);
-            const currentTime = element.currentTime;
-            const threshold = 10;
-
-            if (bufferEnd - currentTime < threshold) {
-                getSegment(sourceBuffer, mediaConfig);
-            }
-        });
-    } catch (error) {
-        element.src = src;
-    }
-}
-
-async function getSegment(sourceBuffer, segment) {
-    let segments = [];
-    let data;
-    if (segment.array && segment.object) {
-        data = { execute: "db.object.read", ...segment };
-        data = await window.CoCreate.db.execute(data);
-        if (segment.key) {
-            if (Array.isArray(data.object[0][key]))
-                segments.push(...data.object[0][key]);
-            else segments.push(data.object[0][key]);
-        } else segments.push(...data.object);
-        segment.src = segments[0];
-        segment.src = await segment.src.text();
-    } else if (segment.src) {
-        // Media segments are safe to fetch cross-origin as they're not processed as HTML
-        let response = await fetch(segment.src);
-        if (response.status === 404 || response.status === 403) {
-            console.warn(`Segment fetch failed with status: ${response.status}`);
-            return;
-        }
-        segment.src = await response.text();
-    }
-
-    appendSegment(sourceBuffer, segment);
-}
-
-async function appendSegment(sourceBuffer, segment) {
-    let arrayBuffer = segment.src;
-    if (typeof segment.src === "string") {
-        try {
-            arrayBuffer = base64ToArrayBuffer(segment.src);
-        } catch (e) {
-            console.error("Base64 decode error:", e);
-        }
-    } else if (segment.src instanceof ArrayBuffer) {
-        arrayBuffer = segment.src;
-    } else if (segment.src instanceof Blob) {
-        arrayBuffer = await segment.src.arrayBuffer();
-    } else {
-        arrayBuffer = base64ToArrayBuffer(segment.src);
-    }
-
-    if (sourceBuffer.updating)
-        await new Promise((resolve) =>
-            sourceBuffer.addEventListener("updateend", resolve, { once: true })
-        );
-
-    sourceBuffer.appendBuffer(arrayBuffer);
-    console.log(sourceBuffer);
-}
-
-function isBuffered(element, currentTime) {
-    for (let i = 0; i < element.buffered.length; i++) {
-        if (
-            currentTime >= element.buffered.start(i) &&
-            currentTime <= element.buffered.end(i)
-        ) {
-            return true;
-        }
-    }
-    return false;
-}
-
-function base64ToBlob(base64, contentType = "") {
-    const binaryString = atob(base64.split(",")[1]);
-    const len = binaryString.length;
-    const uint8Array = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-        uint8Array[i] = binaryString.charCodeAt(i);
-    }
-    return new Blob([uint8Array], { type: contentType });
-}
-
-function base64ToArrayBuffer(base64) {
-    const binaryString = window.atob(base64.split(",")[1]);
-    const len = binaryString.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-    }
-    return bytes.buffer;
 }
 
 observer.init({
