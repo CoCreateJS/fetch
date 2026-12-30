@@ -1,3 +1,18 @@
+# [3.0.0](https://github.com/CoCreateJS/fetch/compare/v2.0.1...v3.0.0) (2026-12-30)
+
+
+* feat!: retire legacy declarative stream attribute ([57666d1](https://github.com/CoCreateJS/fetch/commit/57666d173c2e1774f74febed1684353d072a5f8c))
+
+
+### Bug Fixes
+
+* await async setValue after source fetch ([f81ec83](https://github.com/CoCreateJS/fetch/commit/f81ec838ba403364cef0080b8e836517e100d1da))
+
+
+### BREAKING CHANGES
+
+* The legacy stream attribute has been removed. Use src or source for declarative fetching. Native media elements use standard browser src and source behavior.
+
 ## [2.0.1](https://github.com/CoCreateJS/fetch/compare/v2.0.0...v2.0.1) (2026-12-19)
 
 
