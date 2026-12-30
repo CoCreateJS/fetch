@@ -13,7 +13,7 @@ const sourceTagNames = new Set([
     "LINK",
     "SOURCE"
 ]);
-const selector = "[src], [source], [stream]";
+const selector = "[src], [source]";
 
 const initializing = new WeakMap();
 
@@ -60,8 +60,7 @@ async function initElements(elements) {
 
         let src =
             element.getAttribute("src") ||
-            element.getAttribute("source") ||
-            element.getAttribute("stream");
+            element.getAttribute("source");
 
         if (!src || /{{\s*([\w\W]+)\s*}}/g.test(src)) continue;
 
@@ -80,8 +79,7 @@ async function initElements(elements) {
         const isCurrentRequest = () =>
             initializing.get(element) === request &&
             (element.getAttribute("src") ||
-                element.getAttribute("source") ||
-                element.getAttribute("stream")) === src;
+                element.getAttribute("source")) === src;
         try {
             // --- SECURITY FIX: Conditional Sensitive Headers ---
             // Only attach the local state header if fetching from the same origin.
@@ -131,7 +129,7 @@ async function initElements(elements) {
 observer.init({
     name: "CoCreateSrc",
     types: ["addedNodes"],
-    selector: "[src], [source], [stream]",
+    selector: "[src], [source]",
     callback: function (mutation) {
         if (mutation.move) return;
         init(mutation.target);
@@ -154,7 +152,7 @@ observer.init({
     name: "CoCreateSrcAttributes",
     types: ["attributes"],
     attributeFilter: ["src"],
-    selector: "[src], [source], [stream]",
+    selector: "[src], [source]",
     callback: function (mutation) {
         init(mutation.target);
     }
