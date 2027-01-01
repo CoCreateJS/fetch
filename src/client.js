@@ -1,5 +1,6 @@
 import "@cocreate/elements";
 import observer from "@cocreate/observer";
+import Config from "@cocreate/config";
 import { ObjectId } from "@cocreate/utils";
 
 const sourceTagNames = new Set([
@@ -16,32 +17,74 @@ const sourceTagNames = new Set([
 const selector = "[src], [source]";
 
 const initializing = new WeakMap();
+let hostInitialization;
 
-/**
- * Validates whether a given URL string points to the current origin.
- * Relative paths (e.g., "/partial.html") resolve to the same origin.
- * @param {string} urlStr - The URL to validate
- * @returns {boolean} True if safe/same-origin, false otherwise
- */
-function isSameOrigin(urlStr) {
-    try {
-        let origin = window.location.origin;
+export function resolveBackendOrigin(host) {
+	if (host === undefined || host === null || host === "") return undefined;
+	if (typeof host !== "string" || !host.trim()) {
+		throw new Error("Configured host must be a nonempty hostname or HTTP, HTTPS, WS, or WSS URL.");
+	}
 
-        // Sandboxed srcdoc/about:blank documents have an opaque URL even when
-        // same-origin access was explicitly granted. In that case, parent
-        // access succeeds only when the browser considers the frame trusted.
-        if (origin === "null" && window.parent !== window) {
-            origin = window.parent.location.origin;
-        }
+	const value = host.trim();
+	if (value.includes(",")) throw new Error("Configured host must resolve to one hostname.");
 
-        if (!origin || origin === "null") return false;
+	let url;
+	try {
+		if (/^[a-z][a-z\d+.-]*:\/\//i.test(value)) {
+			url = new URL(value);
+			if (url.protocol === "ws:") url.protocol = "http:";
+			else if (url.protocol === "wss:") url.protocol = "https:";
+		} else {
+			const closingBracket = value.indexOf("]");
+			const authorityHost = value.startsWith("[") && closingBracket !== -1
+				? value.slice(1, closingBracket)
+				: value.split(":", 1)[0];
+			const localHost = authorityHost === "localhost" || authorityHost.endsWith(".localhost") ||
+				authorityHost === "::1" || authorityHost === "0.0.0.0" || /^127\./.test(authorityHost);
+			url = new URL(`${localHost ? "http" : "https"}://${value}`);
+		}
+	} catch {
+		throw new Error("Configured host must be a valid hostname or HTTP, HTTPS, WS, or WSS URL.");
+	}
 
-        const url = new URL(urlStr, origin);
-        return url.origin === origin;
-    } catch (err) {
-        console.error("Invalid URL format:", urlStr, err);
-        return false;
-    }
+	if (!["http:", "https:"].includes(url.protocol)) {
+		throw new Error("Configured host URL must use HTTP, HTTPS, WS, or WSS.");
+	}
+	if (url.username || url.password || !url.hostname || url.pathname !== "/" || url.search || url.hash) {
+		throw new Error("Configured host must contain only a hostname and optional port, without credentials, path, query, or fragment.");
+	}
+
+	return url.origin;
+}
+
+async function getConfiguredBackendOrigin() {
+	let host = Config.get("host");
+	if (host === null || host === undefined) {
+		// The Client integration initializes Config before modules load. A direct
+		// browser import can use the same Config API to load the existing global.
+		hostInitialization ??= Config.prompt({ host: {} }, true, false);
+		await hostInitialization;
+		host = Config.get("host");
+	}
+	return resolveBackendOrigin(host);
+}
+
+function responseOrigin(response, requestUrl) {
+	try {
+		return new URL(response.url || requestUrl.href).origin;
+	} catch {
+		return undefined;
+	}
+}
+
+function getDocumentOrigin() {
+	const origin = window.location.origin;
+	if (origin !== "null" || !window.parent || window.parent === window) return origin;
+	try {
+		return window.parent.location.origin;
+	} catch {
+		return origin;
+	}
 }
 
 function init(elements) {
@@ -81,17 +124,38 @@ async function initElements(elements) {
             (element.getAttribute("src") ||
                 element.getAttribute("source")) === src;
         try {
-            // --- SECURITY FIX: Conditional Sensitive Headers ---
-            // Only attach the local state header if fetching from the same origin.
+			const baseUrl = document.baseURI || window.location.href;
+			const requestUrl = new URL(src, baseUrl);
+			const documentOrigin = getDocumentOrigin();
+			let backendOrigin;
+			try {
+				backendOrigin = await getConfiguredBackendOrigin();
+			} catch (error) {
+				console.error("Invalid configured application host:", error);
+			}
+			const permittedOrigins = new Set();
+			if (documentOrigin && documentOrigin !== "null") permittedOrigins.add(documentOrigin);
+			if (backendOrigin) permittedOrigins.add(backendOrigin);
+			const permittedRequest = permittedOrigins.has(requestUrl.origin);
+
+			// The session state is sensitive. Only send it to the executing
+			// application's origin or the exact configured backend origin.
             let headers = {};
-            if (isSameOrigin(src)) {
-                let state = sessionStorage.getItem("state");
+			if (permittedRequest) {
+				let state;
+				try { state = sessionStorage.getItem("state"); }
+				catch { /* Opaque and restricted origins may not expose sessionStorage. */ }
                 if (state) {
                     headers["X-State"] = state;
                 }
             }
 
-            let response = await fetch(src, { headers });
+			const options = { headers };
+			// Fetch follows redirects by default. A request carrying X-State must
+			// not forward it to a redirect target before that target can be checked.
+			if (headers["X-State"]) options.redirect = "error";
+
+			let response = await fetch(requestUrl.href, options);
             if (!isCurrentRequest()) continue;
 
             if (response.status === 404 || response.status === 403) {
@@ -103,9 +167,8 @@ async function initElements(elements) {
                 element.removeAttribute("error");
             }
 
-            // --- SECURITY FIX: Cross-Origin HTML Injection Prevention ---
-            // Only allow rendering the fetched response directly into the HTML tree if same-origin.
-            if (!isSameOrigin(src)) {
+			const finalOrigin = responseOrigin(response, requestUrl);
+			if (!permittedRequest || !permittedOrigins.has(finalOrigin)) {
                 console.warn(`[CoCreateSrc] Blocked inserting fetched text into HTML from cross-origin: ${src}`);
                 element.setAttribute("error", "403-forbidden-cross-origin-html");
                 continue;

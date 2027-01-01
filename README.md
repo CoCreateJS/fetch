@@ -17,7 +17,7 @@ Set `timeout: 0` (or another non-positive value) to disable the timeout. Set `th
 
 ## Declarative client-side fetching
 
-Load CoCreate Client with `@cocreate/fetch` installed. The client observes `src` and `source` attributes on elements and fetches their content when the element is added or an attribute changes. Same-origin content can be rendered into an element; the current session state header is sent only for same-origin requests. Cross-origin responses are not inserted as HTML. Native audio and video elements are excluded from the declarative handler; the browser manages their loading and playback.
+Load CoCreate Client with `@cocreate/fetch` installed. The client observes `src` and `source` attributes on elements and fetches their content when the element is added or an attribute changes. Requests resolve against the document base URL. Content from the document origin or the exact configured application host can be rendered into an element; the current session state header is sent only to those origins. A request carrying that header rejects redirects so it cannot be forwarded to an unauthorized destination. Responses whose final URL is outside those origins, and responses from other third-party origins, are not inserted as HTML. Configured-host access does not grant browser network permission or replace server CORS policy. Opaque file origins cannot provide session state. Native audio and video elements are excluded from the declarative handler; the browser manages their loading and playback.
 
 ```html
 <div src="/fragments/welcome.html"></div>
