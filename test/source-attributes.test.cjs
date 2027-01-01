@@ -15,6 +15,51 @@ class BrowserURL extends URL {
     }
 }
 
+class FixtureDOMParser {
+    parseFromString(markup) {
+        const elements = [];
+        const openings = [];
+        const openingTag = /<([a-z][a-z\d:-]*)\b([^<>]*?)>/gi;
+        for (const match of markup.matchAll(openingTag)) {
+            const tagName = match[1];
+            const attributes = new Map();
+            const attributePattern = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+            for (const attribute of match[2].matchAll(attributePattern)) {
+                attributes.set(attribute[1].toLowerCase(), attribute[2] ?? attribute[3] ?? attribute[4] ?? "");
+            }
+            const node = {
+                localName: tagName.toLowerCase(),
+                tagName: tagName.toUpperCase(),
+                namespaceURI: /<svg\b/i.test(markup.slice(0, match.index)) ? "http://www.w3.org/2000/svg" : "http://www.w3.org/1999/xhtml",
+                hasAttribute: name => attributes.has(name.toLowerCase()),
+                getAttribute: name => attributes.get(name.toLowerCase()) ?? null,
+                setAttribute: (name, value) => attributes.set(name.toLowerCase(), String(value)),
+                serialize() {
+                    const serialized = Array.from(attributes, ([name, value]) => {
+                        const escaped = value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
+                        return ` ${name}="${escaped}"`;
+                    }).join("");
+                    return `<${tagName}${serialized}${/\/\s*>$/.test(match[0]) ? "/>" : ">"}`;
+                }
+            };
+            elements.push(node);
+            openings.push({ start: match.index, end: match.index + match[0].length, node });
+        }
+        return {
+            querySelectorAll: () => elements,
+            body: {
+                get innerHTML() {
+                    let result = markup;
+                    for (const opening of openings.slice().reverse()) {
+                        result = result.slice(0, opening.start) + opening.node.serialize() + result.slice(opening.end);
+                    }
+                    return result;
+                }
+            }
+        };
+    }
+}
+
 function createClient(fetchImpl = async () => ({
     status: 200,
     ok: true,
@@ -28,6 +73,7 @@ function createClient(fetchImpl = async () => ({
     state = "session-state",
     storageThrows = false,
     parentOrigin,
+    domParser = FixtureDOMParser,
     config: suppliedConfig
 } = {}) {
     const registrations = [];
@@ -49,11 +95,23 @@ function createClient(fetchImpl = async () => ({
         CoCreateConfig: globalHost === undefined ? {} : { host: globalHost }
     };
     window.parent = parentOrigin ? { location: { origin: parentOrigin } } : window;
-    const document = { baseURI, querySelectorAll: () => [] };
-    const client = vm.runInNewContext(`${source}\n({ init, initElements, selector, resolveBackendOrigin })`, {
+    const document = {
+        baseURI,
+        querySelectorAll: () => [],
+        createElement: () => {
+            let parsed;
+            return {
+                set innerHTML(markup) { parsed = new domParser().parseFromString(markup, "text/html"); },
+                get innerHTML() { return parsed.body.innerHTML; },
+                querySelectorAll: selector => parsed.querySelectorAll(selector)
+            };
+        }
+    };
+    const client = vm.runInNewContext(`${source}\n({ init, initElements, selector, resolveBackendOrigin, rebaseResourceReferences })`, {
         document,
         observer: { init: registration => registrations.push(registration) },
         URL: urlApi,
+        DOMParser: domParser,
         fetch: fetchImpl,
         window,
         Config,
@@ -451,4 +509,87 @@ test("server-side Fetch remains a native URL-preserving wrapper", async () => {
     } finally {
         globalThis.fetch = nativeFetch;
     }
+});
+
+test("fetched HTML resource references rebase against its final response URL", () => {
+    const client = createClient();
+    const markup = [
+        '<img src="/images/icon.png?size=2#preview">',
+        '<div source="../components/panel.html?mode=small#body"></div>',
+        '<video poster="./media/poster.jpg"></video>',
+        '<object data="../media/document.svg"></object>',
+        '<link rel="stylesheet" href="../styles/app.css">',
+        '<script src="./scripts/remote.js"></script>',
+        '<a href="../navigation/next.html">Navigate</a>',
+        '<img src="https://cdn.example/image.png">',
+        '<img src="data:image/png;base64,AAAA">',
+        '<img src="blob:https://example.test/1234">',
+        '<img src="#local-fragment">',
+        '<div source="{{component.path}}"></div>',
+        '<img src="$profile.avatar">'
+    ].join("");
+    const result = client.rebaseResourceReferences(markup, "https://backend.example/views/v2/page.html");
+
+    assert.match(result, /src="https:\/\/backend\.example\/images\/icon\.png\?size=2#preview"/);
+    assert.match(result, /source="https:\/\/backend\.example\/views\/components\/panel\.html\?mode=small#body"/);
+    assert.match(result, /poster="https:\/\/backend\.example\/views\/v2\/media\/poster\.jpg"/);
+    assert.match(result, /data="https:\/\/backend\.example\/views\/media\/document\.svg"/);
+    assert.match(result, /href="https:\/\/backend\.example\/views\/styles\/app\.css"/);
+    assert.match(result, /src="https:\/\/backend\.example\/views\/v2\/scripts\/remote\.js"/);
+    assert.match(result, /<a href="\.\.\/navigation\/next\.html">/);
+    assert.match(result, /src="https:\/\/cdn\.example\/image\.png"/);
+    assert.match(result, /src="data:image\/png;base64,AAAA"/);
+    assert.match(result, /src="blob:https:\/\/example\.test\/1234"/);
+    assert.match(result, /src="#local-fragment"/);
+    assert.match(result, /source="\{\{component\.path\}\}"/);
+    assert.match(result, /src="\$profile\.avatar"/);
+});
+
+test("nested fetched fragments each use their own authorized final response URL", async () => {
+    const requests = [];
+    const client = createClient(async url => {
+        requests.push(url);
+        if (url.endsWith("/fragments/page.html")) return {
+            status: 200, ok: true, url: "https://backend.example/views/v1/page.html",
+            text: async () => '<div source="../nested/child.html"></div><img src="./assets/page.png">'
+        };
+        return {
+            status: 200, ok: true, url: "https://backend.example/views/nested/child.html",
+            text: async () => '<img src="../images/child.png">'
+        };
+    }, { host: "backend.example" });
+    const page = element({ src: "https://backend.example/fragments/page.html" });
+
+    await client.initElements([page]);
+    assert.match(page.rendered[0], /source="https:\/\/backend\.example\/views\/nested\/child\.html"/);
+    assert.match(page.rendered[0], /src="https:\/\/backend\.example\/views\/v1\/assets\/page\.png"/);
+    const child = element({ source: "https://backend.example/views/nested/child.html" });
+    await client.initElements([child]);
+
+    assert.deepEqual(requests, [
+        "https://backend.example/fragments/page.html",
+        "https://backend.example/views/nested/child.html"
+    ]);
+    assert.match(child.rendered[0], /src="https:\/\/backend\.example\/views\/images\/child\.png"/);
+});
+
+test("unauthorized final responses are rejected before HTML parsing or insertion", async () => {
+    let parses = 0;
+    class TrackingParser extends FixtureDOMParser {
+        parseFromString(...args) {
+            parses++;
+            return super.parseFromString(...args);
+        }
+    }
+    const client = createClient(async url => ({
+        status: 200, ok: true, url: "https://backend.example.attacker.test/final.html",
+        text: async () => '<img src="/secret.png">'
+    }), { host: "backend.example", domParser: TrackingParser });
+    const target = element({ src: "https://backend.example/page.html" });
+
+    await client.initElements([target]);
+
+    assert.equal(parses, 0);
+    assert.deepEqual(target.rendered, []);
+    assert.equal(target.getAttribute("error"), "403-forbidden-cross-origin-html");
 });

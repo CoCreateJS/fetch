@@ -77,6 +77,43 @@ function responseOrigin(response, requestUrl) {
 	}
 }
 
+function isDynamicResourceReference(value) {
+	return value.includes("{{") || value.includes("}}") || value.startsWith("$") || value.includes("${");
+}
+
+function isResourceAttribute(element, name) {
+	const tagName = element.localName?.toLowerCase() || element.tagName?.toLowerCase();
+	if (name === "src" || name === "source") return true;
+	if (name === "poster") return tagName === "video";
+	if (name === "data") return tagName === "object";
+	if (name === "href") {
+		return tagName === "link" ||
+			(element.namespaceURI === "http://www.w3.org/2000/svg" &&
+				["image", "use", "feimage"].includes(tagName));
+	}
+	return false;
+}
+
+function rebaseResourceReferences(markup, baseUrl) {
+	const parsed = document.createElement("div");
+	parsed.innerHTML = String(markup);
+	for (const element of parsed.querySelectorAll("[src], [source], [poster], [data], [href]")) {
+		for (const name of ["src", "source", "poster", "data", "href"]) {
+			if (!element.hasAttribute(name) || !isResourceAttribute(element, name)) continue;
+			const reference = element.getAttribute(name);
+			const value = reference?.trim();
+			if (!value || value.startsWith("#") || value.startsWith("//") || isDynamicResourceReference(value)) continue;
+			if (/^[a-z][a-z\d+.-]*:/i.test(value)) continue;
+			try {
+				element.setAttribute(name, new URL(value, baseUrl).href);
+			} catch {
+				// Preserve malformed references for the existing element handling path.
+			}
+		}
+	}
+	return parsed.innerHTML;
+}
+
 function getDocumentOrigin() {
 	const origin = window.location.origin;
 	if (origin !== "null" || !window.parent || window.parent === window) return origin;
@@ -177,6 +214,7 @@ async function initElements(elements) {
             let text = await response.text();
             if (!isCurrentRequest()) continue;
             if (text) {
+                text = rebaseResourceReferences(text, response.url || requestUrl.href);
                 // Replace ObjectId() with a new ObjectId
                 text = text.replaceAll("ObjectId()", () => {
                     return ObjectId().toString();
